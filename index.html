@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caterpillar Hunt 🔍🐛</title>
+<style>
+  :root{
+    --neon-green:#39ff14;
+    --neon-blue:#00e5ff;
+    --neon-pink:#ff2d95;
+    --dark-1:#0b0f1a;
+    --dark-2:#131a2b;
+    --dark-3:#1e2740;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:'Trebuchet MS',sans-serif;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(0,229,255,.08), transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(255,45,149,.08), transparent 40%),
+      var(--dark-1);
+    color:#fff;
+    height:100vh;
+    overflow:hidden;
+    user-select:none;
+  }
+
+  /* ---------- PROGRESS BAR ---------- */
+ #progressBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.05); /* Очень слабый белый оттенок */
+backdrop-filter: blur(10px); /* Размытие фона за полоской */
+  border-bottom: none;
+  box-shadow: none;
+  z-index: 50;
+  padding: 0 10px;
+  flex-wrap: wrap;
+}
+
+.slot {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: transparent;
+  /* Чтобы ячейки были совсем незаметны до появления гусениц, 
+     можно сделать рамку еще прозрачнее (0.05) или убрать (none) */
+  border: 1px solid rgba(255, 255, 255, 0.15); 
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+  .slot.filled{
+    border:2px solid var(--neon-green);
+    box-shadow:0 0 15px var(--neon-green),inset 0 0 10px var(--neon-green);
+    animation:pop .5s ease;
+  }
+  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+
+  /* ---------- GAME AREA ---------- */
+  #gameArea{
+    position:absolute;
+    top:90px;left:0;right:0;bottom:0;
+    /* 🖼️ ADD YOUR BACKGROUND IMAGE HERE */
+    background:
+      radial-gradient(circle at 50% 40%, rgba(30,39,64,.6), transparent 70%),
+      var(--dark-1);
+    /* background:url('https://i.yapx.ru/d6VO3.jpg') center/cover no-repeat; */
+    cursor:none;
+  }
+
+  /* ---------- JARS ---------- */
+  .jar {
+  position: absolute;
+  width: 110px; height: 130px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg,rgba(0,229,255,0.15),rgba(0,229,255,0.05));
+  border: 2px solid rgba(0,229,255,0.4);
+  border-radius: 12px 12px 25px 25px;
+  box-shadow: 0 0 18px rgba(0,229,255,0.3), inset 0 0 20px rgba(255,255,255,0.05);
+  transition: transform .1s, opacity .3s; /* Добавили opacity в transition */
+  opacity: 0; /* Банка изначально невидима */
+  pointer-events: none; /* Чтобы нельзя было кликнуть на невидимую банку */
+}
+
+.jar.revealed {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+  .jar::before{
+    content:'';
+    position:absolute;top:-12px;
+    width:70px;height:16px;
+    background:rgba(0,229,255,.5);
+    border-radius:6px;
+  }
+  .jar.shake{animation:shake .4s;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-12px) rotate(-4deg)}
+    40%{transform:translateX(12px) rotate(4deg)}
+    60%{transform:translateX(-8px) rotate(-2deg)}
+    80%{transform:translateX(8px) rotate(2deg)}
+  }
+  .jar.evaporate{animation:evaporate .8s forwards;}
+  @keyframes evaporate{
+    0%{transform:scale(1);opacity:1;filter:blur(0)}
+    100%{transform:scale(1.4) translateY(-30px);opacity:0;filter:blur(8px)}
+  }
+
+  /* ---------- CATERPILLAR ---------- */
+  .caterpillar{
+    font-size:50px;
+    opacity:0;
+    transition:opacity .3s;
+    pointer-events:none;
+    /* 🖼️ To use an image, replace the emoji text with an <img> in JS */
+  }
+  .caterpillar.revealed{opacity:1;cursor:pointer;pointer-events:auto;
+    animation:wiggle 1.5s infinite;}
+  @keyframes wiggle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+
+  /* ---------- MAGNIFIER ---------- */
+  #magnifier{
+    position:fixed;
+    width:150px;height:150px;
+    border-radius:50%;
+    border:6px solid var(--neon-pink);
+    box-shadow:0 0 25px var(--neon-pink), inset 0 0 30px rgba(255,45,149,.3);
+    background:radial-gradient(circle,rgba(255,255,255,.08),transparent 70%);
+    pointer-events:none;
+    transform:translate(-50%,-50%);
+    z-index:40;
+    /* 🖼️ ADD YOUR MAGNIFIER IMAGE HERE */
+    /* background-image:url('images/magnifier.png'); background-size:contain; background-repeat:no-repeat; border:none; box-shadow:none; */
+  }
+  #magnifier::after{
+    content:'';
+    position:absolute;
+    bottom:-45px;right:-25px;
+    width:20px;height:70px;
+    background:var(--neon-pink);
+    border-radius:10px;
+    transform:rotate(45deg);
+    box-shadow:0 0 15px var(--neon-pink);
+  }
+
+  /* ---------- QUESTION MODAL ---------- */
+  #overlay{
+    position:fixed;inset:0;
+    background:rgba(0,0,0,.7);
+    display:none;
+    align-items:center;justify-content:center;
+    z-index:100;
+    cursor:default;
+  }
+  #modal{
+    background:linear-gradient(180deg,var(--dark-3),var(--dark-2));
+    border:2px solid var(--neon-blue);
+    border-radius:20px;
+    padding:35px 40px;
+    max-width:460px;text-align:center;
+    box-shadow:0 0 35px rgba(0,229,255,.5);
+  }
+  #question{font-size:22px;margin-bottom:25px;line-height:1.4;}
+  .btn{
+    /* 3D dark neon buttons */
+    display:inline-block;
+    margin:8px;
+    padding:14px 30px;
+    font-size:18px;font-weight:bold;
+    color:#fff;
+    border:none;border-radius:14px;
+    cursor:pointer;
+    background:linear-gradient(180deg,#242f4d,#151b2e);
+    box-shadow:0 6px 0 #0a0e1a, 0 0 18px rgba(0,229,255,.4);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .btn:active{transform:translateY(5px);box-shadow:0 1px 0 #0a0e1a,0 0 12px rgba(0,229,255,.4);}
+  .btn.correct{box-shadow:0 6px 0 #0a0e1a,0 0 18px var(--neon-green);}
+  .btn.correct:hover{color:var(--neon-green);}
+  .btn.wrong{box-shadow:0 6px 0 #0a0e1a,0 0 18px var(--neon-pink);}
+  .btn.wrong:hover{color:var(--neon-pink);}
+
+  /* ---------- FIREWORK / GLOW ---------- */
+  .firework{
+    position:fixed;
+    width:8px;height:8px;border-radius:50%;
+    z-index:90;pointer-events:none;
+  }
+
+  /* ---------- WIN & LOSE SCREENS ---------- */
+  .endScreen{
+    position:fixed;inset:0;
+    display:none;
+    flex-direction:column;
+    align-items:center;justify-content:center;
+    z-index:200;cursor:default;
+    text-align:center;
+  }
+  #winScreen{background:rgba(11,15,26,.9);}
+  #loseScreen{background:rgba(40,0,20,.9);}
+  .endScreen h1{font-size:52px;margin-bottom:20px;}
+  #winScreen h1{color:var(--neon-green);text-shadow:0 0 25px var(--neon-green);}
+  #loseScreen h1{color:var(--neon-pink);text-shadow:0 0 25px var(--neon-pink);}
+
+  #hint{
+    position:fixed;bottom:15px;left:50%;transform:translateX(-50%);
+    color:rgba(255,255,255,.5);font-size:14px;z-index:30;
+  }
+</style>
+</head>
+<body>
+
+  <!-- PROGRESS BAR (12 slots) -->
+  <div id="progressBar"></div>
+
+  <!-- GAME AREA -->
+  <div id="gameArea"></div>
+
+  <!-- MAGNIFIER -->
+  <div id="magnifier"></div>
+
+  <!-- QUESTION MODAL -->
+  <div id="overlay">
+    <div id="modal">
+      <div id="question">Question here</div>
+      <button class="btn correct" id="btnCorrect">Correct</button>
+      <button class="btn wrong" id="btnWrong">Not correct</button>
+    </div>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div id="winScreen" class="endScreen">
+    <h1>🎉 You Win!The number is 9 🎉</h1>
+    <p style="font-size:22px;margin-bottom:25px;">All 12 caterpillars found!</p>
+    <button class="btn correct" onclick="location.reload()">Play Again</button>
+  </div>
+
+  <!-- LOSE SCREEN -->
+  <div id="loseScreen" class="endScreen">
+    <h1>💥 Game Over 💥</h1>
+    <p style="font-size:22px;margin-bottom:25px;">Too many wrong answers!</p>
+    <button class="btn wrong" onclick="location.reload()">Try Again</button>
+  </div>
+
+  <div id="hint">Move the mouse to search 🔍 — click a caterpillar when you find one!</div>
+
+<script>
+/* =========================================================
+   ⚙️ EASY SETTINGS — CHANGE IMAGES, SOUNDS & QUESTIONS HERE
+   ========================================================= */
+
+// 🖼️ IMAGES — set your file paths (leave "" to use built-in emoji/shapes)
+const IMAGES = {
+  background : "https://i.yapx.ru/d6VO3.jpg",   // e.g. "images/background.png"
+  jar        : "https://i.yapx.ru/d6VWE.png",   // e.g. "images/jar.png"
+  magnifier  : "",   // e.g. "images/magnifier.png"
+  caterpillar: "https://i.yapx.ru/d6VO2.png"    // e.g. "images/caterpillar.png"
+};
+
+// 🔊 SOUNDS — set your file paths (leave "" to use built-in beeps)
+const SOUNDS = {
+  correct: "",  // e.g. "sounds/correct.mp3"
+  wrong  : "",  // e.g. "sounds/wrong.mp3"
+  lose   : "",  // e.g. "sounds/lose.mp3"
+  win    : ""   // e.g. "sounds/win.mp3"
+};
+
+// ❓ QUESTIONS — 12 questions (isCorrect = true means "Correct" is the right answer)
+const QUESTIONS = [
+  {text:"My brother plays football every day. He is sporty.", isCorrect:true},
+  {text:"She helps me with homework. She is helpful.", isCorrect:true},
+  {text:"My mum shouts at everyone. She is kind.", isCorrect:false},
+  {text:"Our teacher smiles at us. She is nice.", isCorrect:true},
+  {text:"Tom makes us laugh. He is funny.", isCorrect:true},
+  {text:"She has got a cat.This is OUR cat", isCorrect:false},
+  {text:"She runs and swims a lot. She is sporty.", isCorrect:true},
+  {text:"The clown is sad and boring. He is funny.", isCorrect:false},
+  {text:"My friend gives me sweets. She is kind.", isCorrect:true},
+  {text:"He says bad words to me. He is nice.", isCorrect:false},
+  {text:"They play tennis and basketball. They are sporty.", isCorrect:true},
+  {text:"She tells great jokes. She is funny.", isCorrect:true}
+];
+
+const MAX_MISTAKES = 5;   // lose after this many wrong answers
+const REVEAL_DISTANCE = 90; // how close the magnifier must be to reveal a caterpillar
+
+/* =========================================================
+   🎮 GAME LOGIC  (no need to edit below)
+   ========================================================= */
+
+const gameArea   = document.getElementById('gameArea');
+const magnifier  = document.getElementById('magnifier');
+const progressBar= document.getElementById('progressBar');
+const overlay    = document.getElementById('overlay');
+const questionEl = document.getElementById('question');
+const btnCorrect = document.getElementById('btnCorrect');
+const btnWrong   = document.getElementById('btnWrong');
+
+let found = 0;
+let mistakes = 0;
+let activeJar = null;
+
+// Apply optional images
+if(IMAGES.background){ gameArea.style.background = `url('${IMAGES.background}') center/cover no-repeat`; }
+if(IMAGES.magnifier){
+  magnifier.style.backgroundImage = `url('${IMAGES.magnifier}')`;
+  magnifier.style.backgroundSize = 'contain';
+  magnifier.style.backgroundRepeat = 'no-repeat';
+  magnifier.style.border = 'none';
+  magnifier.style.boxShadow = 'none';
+}
+
+// ---- Build progress bar (12 slots) ----
+const slots = [];
+for(let i=0;i<12;i++){
+  const s = document.createElement('div');
+  s.className = 'slot';
+  progressBar.appendChild(s);
+  slots.push(s);
+}
+
+// ---- Create 12 jars with caterpillars at random positions ----
+const jars = [];
+function createJars(){
+  const areaW = gameArea.clientWidth;
+  const areaH = gameArea.clientHeight;
+  const cols = 4, rows = 3;
+  const cellW = areaW / cols, cellH = areaH / rows;
+  let qIndex = 0;
+
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const jar = document.createElement('div');
+      jar.className = 'jar';
+      // random position inside its grid cell
+      const x = c*cellW + Math.random()*(cellW-120) + 10;
+      const y = r*cellH + Math.random()*(cellH-140) + 10;
+      jar.style.left = x+'px';
+      jar.style.top  = y+'px';
+      if(IMAGES.jar){
+        jar.style.backgroundImage = `url('${IMAGES.jar}')`;
+        jar.style.backgroundSize = 'contain';
+        jar.style.backgroundRepeat = 'no-repeat';
+        jar.style.background = `url('${IMAGES.jar}') center/contain no-repeat`;
+        jar.style.border = 'none';
+        jar.style.boxShadow = 'none';
+      }
+
+      // caterpillar inside
+      const cat = document.createElement('div');
+      cat.className = 'caterpillar';
+      if(IMAGES.caterpillar){
+        cat.innerHTML = `<img src="${IMAGES.caterpillar}" style="width:70px;height:70px;">`;
+      } else {
+        cat.textContent = '🐛';
+      }
+      jar.appendChild(cat);
+
+      const question = QUESTIONS[qIndex % QUESTIONS.length];
+      qIndex++;
+
+      jar.dataset.done = "false";
+      jar.questionData = question;
+      jar.catEl = cat;
+
+      // click caterpillar -> open question
+      cat.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        if(jar.dataset.done === "true") return;
+        openQuestion(jar);
+      });
+
+      gameArea.appendChild(jar);
+      jars.push(jar);
+    }
+  }
+}
+
+// ---- Magnifier movement & reveal logic ----
+document.addEventListener('mousemove', (e)=>{
+  magnifier.style.left = e.clientX + 'px';
+  magnifier.style.top  = e.clientY + 'px';
+
+  jars.forEach(jar=>{
+    if(jar.dataset.done === "true") return;
+    const rect = jar.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const dist = Math.hypot(e.clientX-cx, e.clientY-cy);
+    
+    if(dist < REVEAL_DISTANCE){
+      jar.classList.add('revealed'); // Показываем банку
+      jar.catEl.classList.add('revealed'); // Показываем гусеницу
+    } else {
+      jar.classList.remove('revealed'); // Скрываем банку
+      jar.catEl.classList.remove('revealed'); // Скрываем гусеницу
+    }
+  });
+});
+
+// ---- Question modal ----
+function openQuestion(jar){
+  activeJar = jar;
+  questionEl.textContent = jar.questionData.text;
+  overlay.style.display = 'flex';
+}
+
+btnCorrect.onclick = ()=> answer(true);
+btnWrong.onclick   = ()=> answer(false);
+
+function answer(playerSaidCorrect){
+  const correctAnswer = activeJar.questionData.isCorrect;
+  if(playerSaidCorrect === correctAnswer){
+    // RIGHT!
+    overlay.style.display = 'none';
+    playSound('correct');
+    fireworkAt(activeJar);
+    collectCaterpillar(activeJar);
+  } else {
+    // WRONG!
+    playSound('wrong');
+    overlay.style.display = 'none';
+    activeJar.classList.add('shake');
+    setTimeout(()=>{
+      activeJar.classList.remove('shake');
+      mistakes++;
+      if(mistakes >= MAX_MISTAKES){
+        loseGame();
+      } else {
+        // show the same question again
+        overlay.style.display = 'flex';
+      }
+    }, 450);
+  }
+}
+
+// ---- Collect caterpillar: jar evaporates, cat flies to progress bar ----
+function collectCaterpillar(jar){
+  jar.dataset.done = "true";
+  jar.classList.add('evaporate');
+
+  // flying caterpillar clone
+  const rect = jar.catEl.getBoundingClientRect();
+  const flyer = jar.catEl.cloneNode(true);
+  flyer.classList.add('revealed');
+  flyer.style.position='fixed';
+  flyer.style.left = rect.left+'px';
+  flyer.style.top  = rect.top+'px';
+  flyer.style.zIndex = 60;
+  flyer.style.transition='all 1s cubic-bezier(.4,-0.3,.6,1.3)';
+  document.body.appendChild(flyer);
+
+  const targetSlot = slots[found];
+  const tRect = targetSlot.getBoundingClientRect();
+
+  requestAnimationFrame(()=>{
+    flyer.style.left = tRect.left+'px';
+    flyer.style.top  = tRect.top+'px';
+    flyer.style.fontSize='26px';
+  });
+
+  setTimeout(()=>{
+    flyer.remove();
+    if(IMAGES.caterpillar){
+      targetSlot.innerHTML = `<img src="${IMAGES.caterpillar}" style="width:30px;height:30px;object-fit:contain;">`;
+    } else {
+      targetSlot.textContent = '🐛';
+    }
+    
+    targetSlot.classList.add('filled');
+    found++;
+    if(found >= 12){ winGame(); }
+  }, 1000);
+
+  setTimeout(()=> jar.style.display='none', 800);
+}
+
+// ---- Fireworks / glow effect ----
+function fireworkAt(el){
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const cy = rect.top + rect.height/2;
+  const colors = ['#39ff14','#00e5ff','#ff2d95','#ffe600','#ff6a00'];
+  for(let i=0;i<24;i++){
+    const p = document.createElement('div');
+    p.className='firework';
+    p.style.left=cx+'px';
+    p.style.top=cy+'px';
+    p.style.background=colors[i%colors.length];
+    p.style.boxShadow='0 0 10px '+p.style.background;
+    document.body.appendChild(p);
+    const angle = (Math.PI*2/24)*i;
+    const dist = 80+Math.random()*60;
+    p.animate([
+      {transform:'translate(0,0)',opacity:1},
+      {transform:`translate(${Math.cos(angle)*dist}px,${Math.sin(angle)*dist}px)`,opacity:0}
+    ],{duration:800,easing:'ease-out'});
+    setTimeout(()=>p.remove(),800);
+  }
+}
+
+// ---- Sounds (with built-in beep fallback) ----
+let audioCtx;
+function beep(freq, dur, type='sine'){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type=type; o.frequency.value=freq;
+    o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(.2,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function playSound(name){
+  if(SOUNDS[name]){
+    const a = new Audio(SOUNDS[name]); a.play().catch(()=>{});
+    return;
+  }
+  // fallback beeps
+  if(name==='correct'){ beep(660,.15); setTimeout(()=>beep(880,.2),120); }
+  if(name==='wrong'){ beep(200,.3,'square'); }
+  if(name==='lose'){ beep(150,.4,'sawtooth'); setTimeout(()=>beep(100,.5,'sawtooth'),300); }
+  if(name==='win'){ beep(660,.15); setTimeout(()=>beep(880,.15),150); setTimeout(()=>beep(1200,.3),300); }
+}
+
+// ---- End screens ----
+function winGame(){
+  playSound('win');
+  document.getElementById('winScreen').style.display='flex';
+}
+function loseGame(){
+  playSound('lose');
+  document.getElementById('loseScreen').style.display='flex';
+}
+
+// ---- Start ----
+createJars();
+</script>
+</body>
+</html>
